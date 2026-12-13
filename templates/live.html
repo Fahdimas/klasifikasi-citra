@@ -221,6 +221,7 @@
     const ESP32_CLEAR_CONFIRM = 2;     // konfirmasi 2x cek kosong berturut-turut di ESP32 sebelum jepret SVM
     let SMOOTH_N = 5;          // rata-rata N prediksi terakhir biar tidak kedip-kedip
     let MIN_SAMPLES = 3;       // butuh minimal N prediksi sebelum status boleh berubah
+    let SPEAK_EACH = false;    // true = ucapkan hasil di SETIAP prediksi (mode YOLO/ESP32 yang prediksinya jarang)
 
     // ---- Deteksi gerakan (orang lewat / gatekeeper hemat CPU). ----
     const MGRID = 48;            // gambar dikecilkan ke 48x48 untuk dibandingkan
@@ -314,6 +315,15 @@
             beep(990, 0.17, 0.25, "sine", 0.25);
             setTimeout(() => speak("Rapi"), 500);
         }
+    }
+
+    // Ucapkan hasil prediksi setiap kali SVM selesai memprediksi (mode YOLO / ESP32)
+    function announceResult(state) {
+        if (!$("soundOn").checked) return;
+        lastSoundAt = performance.now();
+        stableState = state;                        // supaya handleSound tidak ikut membunyikan lagi
+        if (!("speechSynthesis" in window)) { playAlert(state); return; }   // cadangan: nada saja
+        speak(state === "berantakan" ? "Berantakan" : "Rapi");
     }
 
     function handleSound(state) {
@@ -517,6 +527,7 @@
         const useYolo = $("yoloOn") && $("yoloOn").checked && !manual;
         SMOOTH_N = (source === "esp32" || useYolo) ? 2 : 5;
         MIN_SAMPLES = (source === "esp32" || useYolo) ? 1 : 3;
+        SPEAK_EACH = (source === "esp32" || useYolo);
         $("btnToggle").textContent = "■ Berhenti";
         $("btnToggle").classList.add("stop");
         // Langsung proses foto pertama saat Mulai tanpa menunggu jeda 5 detik dulu
@@ -560,7 +571,7 @@
         }
         setState(state);
         $("sub").textContent = "Deteksi real-time dari kamera";
-        handleSound(state);
+        if (SPEAK_EACH) announceResult(state); else handleSound(state);
     }
 
     async function sendFrameToApi(src, useYolo, classifyMode) {
